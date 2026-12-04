@@ -1,0 +1,14 @@
+{
+  "name": "smartscaff-pro-cloudflare-pwa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SmartScaff Pro — Industrial Scaffolding Lifecycle PWA on Cloudflare Workers & Google Apps Script",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "zip": "node build-zip.js"
+  },
+  "devDependencies": {
+    "wrangler": "^3.99.0"
+  }
+}

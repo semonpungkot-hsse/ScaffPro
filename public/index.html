@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="SmartScaff" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <title>SmartScaff Pro | Industrial Scaffolding Lifecycle System</title>
+  <script>
+    (function () {
+      const obs = new MutationObserver(function (mutations) {
+        for (const m of mutations) {
+          for (const node of m.addedNodes) {
+            if (node.nodeType === 1 && node.parentElement === document.body && !node.classList.contains('app-container') && node.tagName !== 'SCRIPT' && node.tagName !== 'STYLE') {
+              node.remove();
+            }
+          }
+        }
+      });
+      if (document.documentElement) obs.observe(document.documentElement, { childList: true, subtree: true });
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: { fontFamily: { poppins: ['Poppins', 'sans-serif'], sans: ['Inter', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] } } } };
+  </script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <style>
+    :root { --brand-emerald: #059669; --slate-canvas: #f8fafc; --slate-outer: #e2e8f0; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background-color: var(--slate-outer); font-family: 'Inter', sans-serif; color: #0f172a; overflow: hidden; }
+    input, select, textarea { font-size: 16px !important; }
+    .app-container { width: 100%; max-width: 430px; height: 100vh; height: 100svh; margin: 0 auto; background-color: var(--slate-canvas); display: flex; flex-direction: column; position: relative; overflow: hidden; box-shadow: 0 20px 50px -12px rgba(15, 23, 42, 0.25); }
+    @supports (height: 100dvh) { .app-container { height: 100dvh; } }
+    .app-content { flex: 1 1 0%; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .bottom-nav-bar { z-index: 40; padding-bottom: env(safe-area-inset-bottom, 0px); }
+    .safe-bottom-pad { padding-bottom: max(16px, env(safe-area-inset-bottom, 16px)); }
+    @keyframes slideInRight { from { transform: translateX(100%); } to { transform: translateX(0); } }
+    @keyframes slideOutRight { from { transform: translateX(0); } to { transform: translateX(100%); } }
+    @keyframes sheetUp { from { transform: translateY(32px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    @keyframes toastSpringIn { 0% { transform: translateY(-18px) scale(0.94); opacity: 0; } 70% { transform: translateY(3px) scale(1.01); opacity: 1; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
+    @keyframes shakeSubtle { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+    .slide-in-right { animation: slideInRight 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .slide-out-right { animation: slideOutRight 0.2s ease-in forwards; }
+    .sheet-up { animation: sheetUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .toast-enter { animation: toastSpringIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .field-error-ring { border-color: #e11d48 !important; box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.14) !important; background-color: #fff1f2 !important; }
+    .shake-subtle { animation: shakeSubtle 0.34s ease-in-out; }
+    .sig-canvas { touch-action: none; cursor: crosshair; background-image: radial-gradient(#cbd5e1 1px, transparent 1px); background-size: 16px 16px; }
+    @media print { .no-print { display: none !important; } .app-container { max-width: 100% !important; height: auto !important; overflow: visible !important; } }
+  </style>
+</head>
+<body>
+  <div class="app-container" id="appRoot">
+    <div id="toastContainer" class="absolute top-3 left-3 right-3 z-[95] flex flex-col gap-2 pointer-events-none no-print"></div>
+
+    <!-- LOGIN SCREEN -->
+    <section id="loginView" class="flex-1 min-h-0 flex flex-col justify-between bg-slate-50 p-6 overflow-y-auto safe-bottom-pad">
+      <div class="pt-4">
+        <div class="flex flex-col items-center text-center">
+          <div class="w-20 h-20 rounded-[24px] bg-white border border-slate-200/90 shadow-md flex items-center justify-center p-3.5 mb-3.5">
+            <img src="/icon.svg" alt="SmartScaff Pro" class="w-full h-full object-contain" />
+          </div>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700 tracking-wide mb-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>BS EN 12811 &bull; OSHA 1926 &bull; ISO 45001
+          </span>
+          <h1 class="font-poppins text-2xl font-extrabold text-slate-900 tracking-tight">SmartScaff Pro</h1>
+          <p class="text-xs text-slate-500 mt-1">Industrial Scaffolding Lifecycle System</p>
+        </div>
+
+        <div id="pwaInstallBanner" class="hidden mt-4 rounded-2xl bg-emerald-900 text-white p-3.5 shadow-md flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><i data-lucide="smartphone" class="w-5 h-5 text-emerald-300"></i></div>
+            <div class="min-w-0">
+              <p class="text-xs font-extrabold leading-tight">Install Aplikasi di HP</p>
+              <p id="pwaInstallSubtext" class="text-[10px] text-emerald-200 truncate mt-0.5">Akses cepat layar penuh & mode offline</p>
+            </div>
+          </div>
+          <button type="button" onclick="triggerPwaInstall()" class="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs shrink-0">Install</button>
+        </div>
+
+        <form id="loginForm" action="javascript:void(0)" novalidate onsubmit="event.preventDefault(); if (typeof handleLoginSubmit === 'function') handleLoginSubmit(event); return false;" class="mt-5 bg-white rounded-[24px] p-5 border border-slate-200/90 shadow-sm space-y-4">
+          <input type="text" id="botTrapField" autocomplete="off" tabindex="-1" class="absolute -left-[9999px] opacity-0 pointer-events-none" aria-hidden="true" />
+          <div>
+            <label for="accessCodeInput" class="block text-xs font-bold text-slate-700 mb-1.5">Kode Akses Personel (Access Code)</label>
+            <div class="relative">
+              <i data-lucide="key-round" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input type="password" id="accessCodeInput" placeholder="Masukkan Kode Akses Anda" autocomplete="current-password" class="w-full min-h-[52px] pl-10 pr-11 rounded-xl border border-slate-300 bg-slate-50/70 font-mono font-semibold text-slate-900 uppercase tracking-wider focus:bg-white focus:border-emerald-600 focus:outline-none transition" />
+              <button type="button" onclick="toggleAccessCodeVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 flex items-center justify-center">
+                <i id="accessCodeEyeIcon" data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <p id="loginErrorMsg" class="hidden text-[11px] font-semibold text-rose-600 mt-1.5"></p>
+          </div>
+          <div id="lockoutBanner" class="hidden rounded-xl bg-rose-50 border border-rose-200 p-3 text-rose-700">
+            <p class="text-xs font-bold">Akses Terkunci Sementara</p>
+            <p id="lockoutCountdownText" class="font-mono text-[11px] mt-0.5"></p>
+          </div>
+          <button id="loginSubmitBtn" type="submit" class="w-full min-h-[52px] rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition-all duration-150 disabled:opacity-80 disabled:cursor-wait">
+            <i data-lucide="shield-check" class="w-4 h-4"></i><span>Secure Access</span>
+          </button>
+        </form>
+
+        <div class="mt-4 bg-white rounded-[22px] p-4 border border-slate-200/90 shadow-sm">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-[#25D366]/15 text-[#128C7E] flex items-center justify-center shrink-0"><i data-lucide="message-circle" class="w-5 h-5"></i></div>
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-bold text-slate-900">Butuh Bantuan atau Kode Akses?</p>
+              <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">Hubungi Admin HSE Support langsung via WhatsApp untuk tanya-tanya atau pendaftaran akun.</p>
+            </div>
+          </div>
+          <button type="button" onclick="openWhatsAppSupport('login')" class="mt-3 w-full min-h-[44px] rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white font-bold text-xs shadow-sm flex items-center justify-center gap-2 transition">
+            <i data-lucide="headphones" class="w-4 h-4"></i><span>WhatsApp Support (+62 813-6630-3014)</span>
+          </button>
+        </div>
+      </div>
+      <p class="text-[10px] text-center text-slate-400 pt-4 pb-1">SmartScaff Pro PWA &bull; Cloudflare Edge & Google Sheets Sync</p>
+    </section>
+
+    <!-- MAIN APP SHELL -->
+    <div id="mainAppView" class="hidden flex-1 min-h-0 flex flex-col w-full overflow-hidden bg-slate-50">
+      <header class="bg-white border-b border-slate-200/90 px-4 py-2.5 flex items-center justify-between shrink-0 z-30 no-print">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img src="/icon.svg" alt="Logo" class="w-9 h-9 rounded-xl border border-emerald-100 shrink-0" />
+          <div class="min-w-0">
+            <h1 id="headerUserName" class="text-[14px] font-bold text-slate-900 leading-tight truncate">User Name</h1>
+            <p id="headerUserRole" class="text-[11px] font-semibold text-emerald-600 truncate">Role - Company</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <div id="bgSyncIndicator" class="hidden items-center gap-1 px-2 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-semibold text-emerald-700 animate-pulse">
+            <i data-lucide="refresh-cw" class="w-3 h-3 animate-spin"></i><span id="bgSyncText">Sync</span>
+          </div>
+          <button id="offlineQueueBtn" type="button" onclick="flushOfflineQueue()" class="hidden items-center gap-1 px-2 py-1 rounded-full bg-amber-50 border border-amber-300 text-[10px] font-bold text-amber-700">
+            <i data-lucide="wifi-off" class="w-3 h-3"></i><span id="offlineQueueCount">0</span>
+          </button>
+          <button type="button" onclick="openWhatsAppSupport('app')" class="w-9 h-9 rounded-full bg-[#25D366]/15 text-[#128C7E] flex items-center justify-center" title="WhatsApp Support">
+            <i data-lucide="message-circle" class="w-4 h-4"></i>
+          </button>
+          <button type="button" onclick="openQrScannerModal()" class="w-9 h-9 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center" title="Scan QR">
+            <i data-lucide="qr-code" class="w-4 h-4"></i>
+          </button>
+          <button type="button" onclick="handleLogout()" class="w-9 h-9 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center" title="Logout">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <div class="bg-slate-50 px-4 pt-3 pb-2.5 shrink-0 z-20 border-b border-slate-200/80 no-print">
+        <div class="flex items-center justify-between gap-2">
+          <div class="relative flex-1 min-w-0" id="scopeDropdownWrapper">
+            <button id="scopeDropdownBtn" type="button" onclick="toggleScopeMenu(event)" class="flex items-center gap-2 max-w-full text-left group py-1 rounded-xl">
+              <span id="activeScopeLabel" class="font-poppins text-[18px] font-extrabold text-slate-900 tracking-tight truncate">My Responsibility</span>
+              <span id="activeScopeCount" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200/80 text-slate-700 shrink-0">0</span>
+              <i id="scopeChevron" data-lucide="chevron-down" class="w-4 h-4 text-slate-500 transition-transform duration-200 shrink-0"></i>
+            </button>
+            <div id="scopeDropdownMenu" class="hidden absolute left-0 top-full mt-2 w-[266px] bg-white rounded-[24px] shadow-xl border border-slate-200/90 py-2 overflow-hidden z-50"></div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="manualRefreshFeed()" id="refreshBtn" class="w-10 h-10 rounded-full bg-white border border-slate-200/90 shadow-sm flex items-center justify-center text-slate-600"><i data-lucide="rotate-cw" class="w-4 h-4"></i></button>
+            <button type="button" onclick="openFilterDrawer()" class="relative w-10 h-10 rounded-full bg-emerald-600 text-white shadow-md flex items-center justify-center">
+              <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+              <span id="activeFilterCountBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center border-2 border-slate-50">0</span>
+            </button>
+          </div>
+        </div>
+        <div id="quickChipsBar" class="flex items-center gap-2 overflow-x-auto no-scrollbar mt-2.5 pb-0.5"></div>
+        <div class="relative mt-2.5">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input type="text" id="quickSearchInput" oninput="renderFeed()" placeholder="Cari ScaffID, PTW, Area, Kontraktor..." class="w-full min-h-[42px] pl-10 pr-9 py-2 rounded-xl bg-white border border-slate-200/90 text-slate-800 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none" />
+          <button id="clearSearchBtn" type="button" onclick="clearQuickSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+        </div>
+      </div>
+
+      <main id="feedContainer" class="app-content px-4 pt-3 pb-10 space-y-3"></main>
+
+      <nav class="bottom-nav-bar no-print relative shrink-0 bg-white border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
+        <div class="h-[66px] px-3 grid grid-cols-3 items-center">
+          <button id="navAllBtn" type="button" onclick="selectScope('ALL')" class="relative h-full flex flex-col items-center justify-center gap-1 text-slate-500">
+            <i data-lucide="globe" class="w-[22px] h-[22px]"></i><span class="text-[10px] font-extrabold uppercase tracking-wider leading-none">ALL SCAFF</span>
+          </button>
+          <div class="flex items-center justify-center">
+            <button id="navCenterAddBtn" type="button" onclick="openRfiModal()" class="w-[62px] h-[62px] -mt-8 rounded-full bg-emerald-600 text-white border-[5px] border-white shadow-[0_8px_22px_rgba(5,150,105,0.38)] flex items-center justify-center">
+              <i data-lucide="plus" class="w-7 h-7 stroke-[2.5]"></i>
+            </button>
+          </div>
+          <button id="navMySubBtn" type="button" onclick="selectScope('MY_SUBMISSION')" class="relative h-full flex flex-col items-center justify-center gap-1 text-slate-500">
+            <i data-lucide="file-check-2" class="w-[22px] h-[22px]"></i><span class="text-[10px] font-extrabold uppercase tracking-wider leading-none">MY SUB</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+
+    <!-- FILTER DRAWER & MODALS -->
+    <div id="advancedFilterModal" onclick="if(event.target===this) closeFilterDrawer()" class="hidden absolute inset-0 z-50 flex justify-end bg-slate-900/45 backdrop-blur-[2px] no-print">
+      <div id="filterDrawerPanel" class="w-[86%] max-w-[345px] h-full bg-white rounded-l-[28px] shadow-2xl flex flex-col overflow-hidden slide-in-right">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+          <h2 class="font-poppins text-base font-bold text-slate-900">Filter Perancah</h2>
+          <button type="button" onclick="closeFilterDrawer()" class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
+          <div><label class="block text-xs font-bold text-slate-700 mb-1.5">Status Tag</label><select id="filterStatus" class="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 bg-slate-50"><option value="">Semua Status</option><option value="GREEN_TAG">Green Tag</option><option value="YELLOW_TAG">Yellow Tag</option><option value="RED_TAG">Red Tag</option><option value="PENDING_RFI">Pending RFI</option></select></div>
+          <div><label class="block text-xs font-bold text-slate-700 mb-1.5">Area Fasilitas</label><select id="filterArea" class="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 bg-slate-50"></select></div>
+          <div><label class="block text-xs font-bold text-slate-700 mb-1.5">Kapasitas Beban</label><select id="filterDuty" class="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 bg-slate-50"><option value="">Semua Kapasitas</option><option value="LIGHT_DUTY">Light (0.75 kN/m²)</option><option value="MEDIUM_DUTY">Medium (1.50 kN/m²)</option><option value="HEAVY_DUTY">Heavy (3.00 kN/m²)</option></select></div>
+          <div><label class="block text-xs font-bold text-slate-700 mb-1.5">Tipe Perancah</label><select id="filterType" class="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 bg-slate-50"></select></div>
+          <div><label class="block text-xs font-bold text-slate-700 mb-1.5">Kontraktor</label><select id="filterContractor" class="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 bg-slate-50"></select></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-xs font-bold text-slate-700 mb-1">Dari Tgl</label><input type="date" id="filterDateFrom" class="w-full min-h-[44px] px-2 rounded-xl border border-slate-200 bg-slate-50" /></div>
+            <div><label class="block text-xs font-bold text-slate-700 mb-1">Sampai Tgl</label><input type="date" id="filterDateTo" class="w-full min-h-[44px] px-2 rounded-xl border border-slate-200 bg-slate-50" /></div>
+          </div>
+        </div>
+        <div class="safe-bottom-pad p-4 border-t border-slate-100 bg-slate-50 grid grid-cols-2 gap-2.5 shrink-0">
+          <button type="button" onclick="resetAllFilters()" class="min-h-[46px] rounded-xl border border-slate-300 bg-white text-xs font-bold">Reset</button>
+          <button type="button" onclick="applyFilters()" class="min-h-[46px] rounded-xl bg-emerald-600 text-white text-xs font-bold">Terapkan</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="rfiModal" onclick="if(event.target===this) closeModal('rfiModal')" class="hidden absolute inset-0 z-50 bg-slate-900/50 flex items-end justify-center no-print">
+      <div class="w-full max-h-[94%] bg-white rounded-t-[28px] flex flex-col overflow-hidden sheet-up shadow-2xl">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+          <div><h2 id="rfiModalTitle" class="font-poppins text-base font-bold text-slate-900">Pengajuan Tiket RFI Baru</h2><p class="text-[11px] text-slate-500">Request for Inspection &bull; SLA 2 Jam</p></div>
+          <button type="button" onclick="closeModal('rfiModal')" class="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <form id="rfiForm" novalidate class="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
+          <input type="hidden" id="rfiExistingScaffId" />
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-bold mb-1">Jenis RFI</label><select id="rfiType" class="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white"><option value="INITIAL_ERECTION">Rakit Awal</option><option value="ROUTINE_7DAYS">Rutin 7 Hari</option><option value="MODIFICATION">Modifikasi</option><option value="WEATHER_EVENT">Pasca Cuaca</option></select></div>
+            <div><label class="block text-xs font-bold mb-1">No. PTW *</label><input type="text" id="rfiPtw" placeholder="PTW-26-XXXX" class="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 font-mono uppercase" /><p class="rfi-err hidden text-[11px] text-rose-600 font-semibold mt-1"></p></div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-bold mb-1">Area Fasilitas</label><select id="rfiAreaZone" class="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white"></select></div>
+            <div><label class="block text-xs font-bold mb-1">Tipe Perancah</label><select id="rfiScaffType" class="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white"></select></div>
+          </div>
+          <div><label class="block text-xs font-bold mb-1">Lokasi Spesifik *</label><input type="text" id="rfiLocation" placeholder="Process Train 2 - Pipe Rack B" class="w-full min-h-[48px] px-3.5 rounded-xl border border-slate-300" /><p class="rfi-err hidden text-[11px] text-rose-600 font-semibold mt-1"></p></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-bold mb-1">Kapasitas Beban</label><select id="rfiDutyRating" class="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white"><option value="LIGHT_DUTY">Light (0.75)</option><option value="MEDIUM_DUTY" selected>Medium (1.50)</option><option value="HEAVY_DUTY">Heavy (3.00)</option></select></div>
+            <div><label class="block text-xs font-bold mb-1">Kontraktor</label><select id="rfiContractor" class="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white"></select></div>
+          </div>
+          <div class="grid grid-cols-4 gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+            <div><label class="block text-[10px] font-bold text-slate-500 mb-1">P (m)</label><input type="number" step="0.1" id="rfiLength" value="6.0" class="w-full min-h-[44px] px-2 rounded-xl border border-slate-300 bg-white text-center font-mono" /></div>
+            <div><label class="block text-[10px] font-bold text-slate-500 mb-1">L (m)</label><input type="number" step="0.1" id="rfiWidth" value="1.5" class="w-full min-h-[44px] px-2 rounded-xl border border-slate-300 bg-white text-center font-mono" /></div>
+            <div><label class="block text-[10px] font-bold text-slate-500 mb-1">T (m)</label><input type="number" step="0.1" id="rfiHeight" value="8.0" class="w-full min-h-[44px] px-2 rounded-xl border border-slate-300 bg-white text-center font-mono" /></div>
+            <div><label class="block text-[10px] font-bold text-slate-500 mb-1">Lantai</label><input type="number" id="rfiLifts" value="3" class="w-full min-h-[44px] px-2 rounded-xl border border-slate-300 bg-white text-center font-mono" /></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2.5">
+            <label class="relative block rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-2 text-center cursor-pointer overflow-hidden h-24"><input type="file" accept="image/*" onchange="handleRfiPhoto(event, 'front')" class="hidden" /><img id="rfiPhotoPreviewFront" class="hidden absolute inset-0 w-full h-full object-cover" /><div id="rfiPhotoLabelFront" class="h-full flex flex-col items-center justify-center gap-1 text-slate-500"><i data-lucide="camera" class="w-5 h-5 text-emerald-600"></i><span class="text-[10px] font-bold">Depan</span></div></label>
+            <label class="relative block rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-2 text-center cursor-pointer overflow-hidden h-24"><input type="file" accept="image/*" onchange="handleRfiPhoto(event, 'base')" class="hidden" /><img id="rfiPhotoPreviewBase" class="hidden absolute inset-0 w-full h-full object-cover" /><div id="rfiPhotoLabelBase" class="h-full flex flex-col items-center justify-center gap-1 text-slate-500"><i data-lucide="camera" class="w-5 h-5 text-emerald-600"></i><span class="text-[10px] font-bold">Fondasi</span></div></label>
+            <label class="relative block rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-2 text-center cursor-pointer overflow-hidden h-24"><input type="file" accept="image/*" onchange="handleRfiPhoto(event, 'ladder')" class="hidden" /><img id="rfiPhotoPreviewLadder" class="hidden absolute inset-0 w-full h-full object-cover" /><div id="rfiPhotoLabelLadder" class="h-full flex flex-col items-center justify-center gap-1 text-slate-500"><i data-lucide="camera" class="w-5 h-5 text-emerald-600"></i><span class="text-[10px] font-bold">Tangga</span></div></label>
+          </div>
+        </form>
+        <div class="safe-bottom-pad p-4 border-t border-slate-100 bg-white shrink-0">
+          <button type="button" onclick="submitRfiForm()" class="w-full min-h-[52px] rounded-2xl bg-emerald-600 text-white font-bold text-sm flex items-center justify-center gap-2"><i data-lucide="send" class="w-4 h-4"></i><span>Kirim Tiket RFI</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="inspectionModal" onclick="if(event.target===this) closeModal('inspectionModal')" class="hidden absolute inset-0 z-50 bg-slate-900/50 flex items-end justify-center no-print">
+      <div class="w-full max-h-[95%] bg-white rounded-t-[28px] flex flex-col overflow-hidden sheet-up shadow-2xl">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+          <div><h2 class="font-poppins text-base font-bold text-slate-900">Audit Keselamatan 6 Titik</h2><p id="auditTargetSubtitle" class="text-[11px] font-mono font-semibold text-emerald-700"></p></div>
+          <button type="button" onclick="closeModal('inspectionModal')" class="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
+          <input type="hidden" id="auditScaffId" />
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3"><div class="flex justify-between mb-1"><span class="text-[10px] font-bold text-slate-500">GPS</span><button type="button" onclick="captureAuditGps()" class="text-[10px] font-bold text-emerald-700">Kunci</button></div><input type="text" id="auditGpsInput" readonly value="24.4539, 54.3773" class="w-full bg-transparent font-mono text-xs font-bold" /></div>
+            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3"><div class="flex justify-between mb-1"><span class="text-[10px] font-bold text-slate-500">Angin (km/j)</span><span id="auditWindKnotsLabel" class="font-mono text-[10px]">6.5 kts</span></div><input type="number" step="0.5" id="auditWindInput" value="12" oninput="evaluateAuditVerdict()" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 font-mono font-bold" /></div>
+          </div>
+          <div id="windWarningBox" class="hidden rounded-2xl bg-amber-50 border border-amber-300 p-3 text-amber-800 text-xs font-bold">Batas Angin &ge; 38 km/jam: Otomatis YELLOW TAG (WEATHER HOLD).</div>
+          <div id="auditChecklistContainer" class="space-y-2.5"></div>
+          <div id="auditVerdictBanner" class="rounded-2xl p-3.5 border"></div>
+          <label id="restrictYellowWrapper" class="flex items-center gap-2.5 p-3 rounded-xl bg-amber-50/70 border border-amber-200 cursor-pointer"><input type="checkbox" id="auditRestrictYellow" onchange="evaluateAuditVerdict()" class="w-4 h-4 accent-amber-600" /><span class="text-xs font-semibold text-amber-900">Terbitkan Yellow Tag (Terbatas)</span></label>
+          <div><label class="block text-xs font-bold mb-1">QR / NFC UID</label><input type="text" id="auditQrUid" class="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-300 font-mono font-semibold" /></div>
+          <div><label class="block text-xs font-bold mb-1">Catatan Audit</label><textarea id="auditNotes" rows="2" maxlength="300" class="w-full p-3 rounded-xl border border-slate-300"></textarea></div>
+          <div><div class="flex justify-between mb-1.5"><label class="text-xs font-bold">TTD Inspektur *</label><button type="button" onclick="clearSignaturePad('inspectorSigCanvas')" class="text-[11px] font-bold text-rose-600">Hapus</button></div><canvas id="inspectorSigCanvas" class="sig-canvas w-full h-32 rounded-2xl border border-slate-300 bg-white"></canvas></div>
+        </div>
+        <div class="safe-bottom-pad p-4 border-t border-slate-100 bg-white shrink-0">
+          <button type="button" onclick="submitInspectionAudit()" class="w-full min-h-[52px] rounded-2xl bg-emerald-600 text-white font-bold text-sm">Terbitkan Status Tag Digital</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="scafftagModal" class="hidden absolute inset-0 z-[60] flex items-center justify-center bg-slate-900/70"><div id="scafftagCardShell" class="w-full h-full flex flex-col overflow-hidden"></div></div>
+
+    <div id="hazardModal" onclick="if(event.target===this) closeModal('hazardModal')" class="hidden absolute inset-0 z-[70] bg-slate-900/60 flex items-center justify-center p-4 no-print">
+      <div class="w-full bg-white rounded-[26px] p-5 shadow-2xl sheet-up">
+        <h3 class="font-poppins text-base font-bold text-slate-900">Laporkan Kondisi Bahaya</h3>
+        <p id="hazardTargetId" class="font-mono text-xs font-bold text-rose-600 mb-2"></p>
+        <input type="hidden" id="hazardScaffId" />
+        <textarea id="hazardReasonInput" rows="3" placeholder="Jelaskan kondisi bahaya..." class="w-full p-3 rounded-xl border border-slate-300 mb-3"></textarea>
+        <div class="grid grid-cols-2 gap-2.5"><button type="button" onclick="closeModal('hazardModal')" class="min-h-[46px] rounded-xl border border-slate-300 text-xs font-bold">Batal</button><button type="button" onclick="submitHazardReport()" class="min-h-[46px] rounded-xl bg-rose-600 text-white text-xs font-bold">FORCE RED TAG</button></div>
+      </div>
+    </div>
+
+    <div id="handoverModal" onclick="if(event.target===this) closeModal('handoverModal')" class="hidden absolute inset-0 z-[70] bg-slate-900/60 flex items-end justify-center no-print">
+      <div class="safe-bottom-pad w-full bg-white rounded-t-[28px] p-5 shadow-2xl sheet-up">
+        <div class="flex justify-between mb-3"><div><h3 class="font-poppins text-base font-bold">Tanda Tangan Serah Terima</h3><p id="handoverSubtitle" class="text-xs text-emerald-700 font-semibold"></p></div><button type="button" onclick="closeModal('handoverModal')" class="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+        <input type="hidden" id="handoverScaffId" />
+        <div class="flex justify-between mb-1.5"><label class="text-xs font-bold">TTD Digital</label><button type="button" onclick="clearSignaturePad('handoverSigCanvas')" class="text-[11px] font-bold text-rose-600">Hapus</button></div>
+        <canvas id="handoverSigCanvas" class="sig-canvas w-full h-36 rounded-2xl border border-slate-300 bg-white mb-4"></canvas>
+        <button type="button" onclick="submitHandoverSignature()" class="w-full min-h-[50px] rounded-2xl bg-emerald-600 text-white font-bold text-sm">Sahkan Serah Terima</button>
+      </div>
+    </div>
+
+    <div id="qrScannerModal" onclick="if(event.target===this) closeQrScannerModal()" class="hidden absolute inset-0 z-[65] bg-slate-900/75 flex items-end justify-center no-print">
+      <div class="safe-bottom-pad w-full bg-white rounded-t-[28px] p-5 shadow-2xl sheet-up max-h-[90%] overflow-y-auto">
+        <div class="flex justify-between mb-3"><h3 class="font-poppins text-base font-bold">Pindai QR Scafftag</h3><button type="button" onclick="closeQrScannerModal()" class="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+        <div class="relative rounded-2xl overflow-hidden bg-slate-900 aspect-square max-h-[250px] mx-auto flex items-center justify-center mb-3">
+          <video id="qrVideo" class="w-full h-full object-cover" playsinline muted></video><canvas id="qrDecodeCanvas" class="hidden"></canvas>
+          <div id="qrCameraPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-300 p-4 text-center"><p id="qrCameraStatus" class="text-xs">Menyiapkan kamera...</p></div>
+        </div>
+        <div class="flex gap-2 mb-3"><input type="text" id="manualQrInput" placeholder="Masukkan ScaffID / QR UID..." class="flex-1 min-h-[46px] px-3.5 rounded-xl border border-slate-300 font-mono uppercase" /><button type="button" onclick="lookupQrCode()" class="px-4 min-h-[46px] rounded-xl bg-emerald-600 text-white font-bold text-xs">Buka Tag</button></div>
+        <div id="quickScanWrapper" class="hidden"><div id="quickScanChips" class="flex flex-wrap gap-1.5"></div></div>
+      </div>
+    </div>
+
+    <div id="historyModal" onclick="if(event.target===this) closeModal('historyModal')" class="hidden absolute inset-0 z-[65] bg-slate-900/55 flex items-end justify-center no-print">
+      <div class="w-full max-h-[90%] bg-white rounded-t-[28px] flex flex-col overflow-hidden sheet-up shadow-2xl">
+        <div class="px-5 py-4 border-b border-slate-100 flex justify-between shrink-0"><div><h3 class="font-poppins text-base font-bold">Riwayat Audit & Handover</h3><p id="historySubtitle" class="font-mono text-xs font-bold text-emerald-700"></p></div><button type="button" onclick="closeModal('historyModal')" class="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+        <div id="historyContent" class="flex-1 min-h-0 overflow-y-auto p-5 space-y-3"></div>
+      </div>
+    </div>
+
+    <div id="iosInstallModal" onclick="if(event.target===this) closeModal('iosInstallModal')" class="hidden absolute inset-0 z-[85] bg-slate-900/65 flex items-end justify-center no-print">
+      <div class="safe-bottom-pad w-full bg-white rounded-t-[28px] p-5 shadow-2xl sheet-up">
+        <h3 class="font-poppins text-base font-bold mb-3">Install SmartScaff Pro di iPhone</h3>
+        <p class="text-xs text-slate-700 mb-2">1. Ketuk tombol <strong>Share</strong> di bilah bawah Safari.</p>
+        <p class="text-xs text-slate-700 mb-4">2. Pilih <strong>Add to Home Screen (Tambah ke Layar Utama)</strong>.</p>
+        <button type="button" onclick="closeModal('iosInstallModal')" class="w-full min-h-[46px] rounded-xl bg-emerald-600 text-white font-bold text-xs">Mengerti</button>
+      </div>
+    </div>
+
+    <div id="lightboxModal" onclick="closeModal('lightboxModal')" class="hidden absolute inset-0 z-[90] bg-slate-950/90 flex items-center justify-center p-4 no-print">
+      <img id="lightboxImg" src="" alt="Preview" class="max-w-full max-h-[82vh] rounded-2xl object-contain" />
+    </div>
+  </div>
+
+  <script>
+    const CONFIG = {
+      SCRIPT_URL: '/api/gateway',
+      SUPPORT_WHATSAPP: '6281366303014',
+      WIND_LIMIT_KMH: 38.0,
+      SEVEN_DAYS_MS: 7 * 24 * 60 * 60 * 1000,
+      H2_WARNING_MS: 48 * 60 * 60 * 1000,
+      POLL_INTERVAL_MS: 12000,
+      LOCK_WINDOW_MS: 30000,
+      MAX_CACHE_RECORDS: 150,
+    };
+    const STORAGE_KEYS = { USER: 'scaff_user', SETTINGS: 'scaff_master_settings', FEED: 'scaff_prod_feed_cache', QUEUE: 'scaff_offline_queue', DEVICE_FP: 'scaff_device_fp', LOGIN_GUARD: 'scaff_login_guard' };
+    const DUTY_META = { LIGHT_DUTY: { label: 'Light Duty', short: 'Light 0.75', swl: '0.75 kN/m²', maxPersons: 2 }, MEDIUM_DUTY: { label: 'Medium Duty', short: 'Medium 1.50', swl: '1.50 kN/m²', maxPersons: 4 }, HEAVY_DUTY: { label: 'Heavy Duty', short: 'Heavy 3.00', swl: '3.00 kN/m²', maxPersons: 6 } };
+    const CHECKPOINTS = [
+      { key: 'BaseFoundationOk', title: '1. Fondasi Dasar', desc: 'Tanah padat rata, sole boards & base plates kokoh.' },
+      { key: 'StructuralPipesOk', title: '2. Integritas Struktur', desc: 'Tiang plumb, couplers torsi standar, bebas karat.' },
+      { key: 'BracingTiesOk', title: '3. Pengaku & Ties', desc: 'Bracing silang 45° terjangkar ke struktur permanen.' },
+      { key: 'DeckPlanksOk', title: '4. Lantai Kerja', desc: 'Lebar >= 600 mm, papan rapat & terikat kuat.' },
+      { key: 'GuardrailsOk', title: '5. Proteksi Jatuh', desc: 'Top rail 950-1150 mm, mid-rail <= 470 mm, toe-board >= 150 mm.' },
+      { key: 'AccessLadderOk', title: '6. Akses & Tangga', desc: 'Tangga menjorok >= 1 m + swing safety gate aktif.' },
+    ];
+    const DEFAULT_SETTINGS = { Area_Zone: ['Process Area 1', 'Utilities', 'Tank Farm', 'Offsite Pipeline'], Erection_Contractor: ['Apex Scaffolding Ltd', 'Vanguard Access Systems', 'Meridian Industrial Erectors'], Scaff_Type: ['INDEPENDENT', 'TOWER', 'CANTILEVER', 'BIRDCAGE', 'SUSPENDED'] };
+
+    let currentUser = null, masterSettings = { ...DEFAULT_SETTINGS }, allScaffolds = [], activeScope = 'MY_RESPONSIBILITY', quickChipStatus = '';
+    let activeFilters = { status: '', area: '', duty: '', type: '', contractor: '', dateFrom: '', dateTo: '' };
+    let pendingLocalMutations = {}, offlineQueue = [], isSubmitting = false, pollTimer = null, lockoutTimer = null;
+    let rfiPhotos = { front: '', base: '', ladder: '' }, auditState = {}, signaturePads = {}, qrStream = null, qrScanRaf = null, openCardMenuId = null, deferredInstallPrompt = null;
+
+    function initPwaSupport() {
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      if (isStandalone) return;
+      const banner = document.getElementById('pwaInstallBanner');
+      const subtext = document.getElementById('pwaInstallSubtext');
+      window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstallPrompt = e; banner?.classList.remove('hidden'); });
+      if (/iphone|ipad|ipod/i.test(window.navigator.userAgent) && banner && subtext) { subtext.textContent = 'Tap Share -> Add to Home Screen'; banner.classList.remove('hidden'); }
+    }
+    async function triggerPwaInstall() {
+      if (deferredInstallPrompt) { deferredInstallPrompt.prompt(); await deferredInstallPrompt.userChoice; deferredInstallPrompt = null; document.getElementById('pwaInstallBanner')?.classList.add('hidden'); return; }
+      if (/iphone|ipad|ipod/i.test(window.navigator.userAgent)) { document.getElementById('iosInstallModal')?.classList.remove('hidden'); }
+      else showToast('Buka menu browser (⋮) lalu pilih Install App.', 'info', 'Install PWA');
+    }
+    function openWhatsAppSupport(source = 'login') {
+      const lines = ['Halo Admin HSE Support *SmartScaff Pro*, saya ingin bertanya / membutuhkan bantuan:', '', '*Sumber:* ' + (source === 'app' ? 'Dalam Aplikasi' : 'Halaman Login'), '*Device ID:* ' + getOrCreateDeviceFp(), '*Jaringan:* ' + (navigator.onLine ? 'Online' : 'Offline')];
+      if (currentUser) lines.push('*Nama:* ' + currentUser.name, '*Role:* ' + currentUser.role, '*Perusahaan:* ' + (currentUser.company || '-'), '*Total Perancah:* ' + allScaffolds.length);
+      lines.push('', '*Pertanyaan:* ');
+      window.open('https://wa.me/' + CONFIG.SUPPORT_WHATSAPP + '?text=' + encodeURIComponent(lines.join('\n')), '_blank', 'noopener,noreferrer');
+    }
+    function computeScaffoldLifecycle(item) {
+      const now = Date.now(); let effectiveStatus = item.CurrentTagStatus || 'PENDING_RFI', isExpired = false, isExpiringSoon = false, remainingMs = 0, elapsedDays = 0, progressPct = 0, countdownLabel = '';
+      if (effectiveStatus === 'GREEN_TAG' && item.TagExpiresAt) {
+        const expMs = new Date(item.TagExpiresAt).getTime();
+        const issuedMs = item.TagIssuedAt ? new Date(item.TagIssuedAt).getTime() : (expMs - CONFIG.SEVEN_DAYS_MS);
+        remainingMs = expMs - now;
+        if (remainingMs <= 0) { effectiveStatus = 'RED_TAG'; isExpired = true; progressPct = 100; elapsedDays = 7; countdownLabel = 'EXPIRED'; }
+        else { isExpiringSoon = remainingMs <= CONFIG.H2_WARNING_MS; const elapsedMs = Math.max(0, now - issuedMs); elapsedDays = Math.min(7, Math.max(1, Math.ceil(elapsedMs / 86400000))); progressPct = Math.min(100, Math.max(6, Math.round((elapsedMs / CONFIG.SEVEN_DAYS_MS) * 100))); const d = Math.floor(remainingMs / 86400000), h = Math.floor((remainingMs % 86400000) / 3600000); countdownLabel = d > 0 ? ('Sisa ' + d + 'h ' + h + 'j') : ('Sisa ' + h + ' Jam'); }
+      } else if (effectiveStatus === 'YELLOW_TAG') countdownLabel = 'HOLD'; else if (effectiveStatus === 'RED_TAG') countdownLabel = 'DILARANG NAIK'; else countdownLabel = 'PENDING RFI';
+      const ho = item.Handover || {}; const jpSigned = Boolean(ho.JobPerformerID), aaSigned = Boolean(ho.AreaAuthorityID);
+      return { effectiveStatus, isExpired, isExpiringSoon, remainingMs, elapsedDays, progressPct, countdownLabel, jpSigned, aaSigned, handoverComplete: jpSigned && aaSigned };
+    }
+    function escapeHtml(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function formatDate(iso) { if (!iso) return '-'; const d = new Date(iso); return isNaN(d.getTime()) ? '-' : d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }); }
+    function formatDateTime(iso) { if (!iso) return '-'; const d = new Date(iso); return isNaN(d.getTime()) ? '-' : d.toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+    function showToast(msg, type = 'success', cat = 'SmartScaff Pro') {
+      const c = document.getElementById('toastContainer'); if (!c) return;
+      while (c.children.length >= 2) c.removeChild(c.firstChild);
+      const dot = type === 'error' ? 'bg-rose-500' : type === 'warning' ? 'bg-amber-400' : type === 'info' ? 'bg-sky-400' : 'bg-emerald-400';
+      const el = document.createElement('div');
+      el.className = 'toast-enter pointer-events-auto bg-slate-900/95 text-white px-3.5 py-2.5 rounded-2xl shadow-xl flex items-center gap-2.5';
+      el.innerHTML = '<div class="min-w-0 flex-1"><div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full ' + dot + '"></span><span class="text-[10px] font-bold uppercase text-slate-300">' + escapeHtml(cat) + '</span></div><p class="text-xs font-medium truncate">' + escapeHtml(msg) + '</p></div>';
+      c.appendChild(el); setTimeout(() => el.remove(), 3200);
+    }
+    function getOrCreateDeviceFp() { let fp = localStorage.getItem(STORAGE_KEYS.DEVICE_FP); if (!fp) { fp = 'DEV-' + Math.random().toString(36).substring(2, 10).toUpperCase(); localStorage.setItem(STORAGE_KEYS.DEVICE_FP, fp); } return fp; }
+    function saveFeedToCache() { try { localStorage.setItem(STORAGE_KEYS.FEED, JSON.stringify(allScaffolds.slice(0, CONFIG.MAX_CACHE_RECORDS).map(i => ({ ...i, FrontPhotoUrl: (i.FrontPhotoUrl && i.FrontPhotoUrl.startsWith('data:image')) ? '' : (i.FrontPhotoUrl || '') })))); } catch (e) {} }
+    function loadFeedFromCache() { try { const r = JSON.parse(localStorage.getItem(STORAGE_KEYS.FEED) || '[]'); return Array.isArray(r) ? r : []; } catch (e) { return []; } }
+    function loadOfflineQueue() { try { offlineQueue = JSON.parse(localStorage.getItem(STORAGE_KEYS.QUEUE) || '[]'); } catch (e) { offlineQueue = []; } updateOfflineQueueBadge(); }
+    function enqueueOfflineAction(p) { offlineQueue.push({ ...p, queuedAt: Date.now() }); localStorage.setItem(STORAGE_KEYS.QUEUE, JSON.stringify(offlineQueue)); updateOfflineQueueBadge(); }
+    function updateOfflineQueueBadge() { const b = document.getElementById('offlineQueueBtn'), c = document.getElementById('offlineQueueCount'); if (!b || !c) return; if (offlineQueue.length > 0) { b.classList.remove('hidden'); b.classList.add('flex'); c.textContent = String(offlineQueue.length); } else { b.classList.add('hidden'); b.classList.remove('flex'); } }
+    function setSyncIndicator(on, txt = 'Sync') { const el = document.getElementById('bgSyncIndicator'); if (!el) return; if (on) { document.getElementById('bgSyncText').textContent = txt; el.classList.remove('hidden'); el.classList.add('flex'); } else { el.classList.add('hidden'); el.classList.remove('flex'); } }
+    async function callGateway(payload, method = 'POST', queryParams = '') {
+      if (!navigator.onLine) { if (method === 'POST' && payload && payload.action !== 'login') { enqueueOfflineAction(payload); return { status: 'queued' }; } throw new Error('Perangkat sedang offline.'); }
+      const target = method === 'GET' ? (CONFIG.SCRIPT_URL + '?' + queryParams) : CONFIG.SCRIPT_URL;
+      const res = await fetch(target, { method, headers: { 'Content-Type': 'application/json' }, body: method === 'POST' ? JSON.stringify(payload) : undefined });
+      return JSON.parse(await res.text());
+    }
+    async function flushOfflineQueue() {
+      if (!offlineQueue.length || !navigator.onLine) return;
+      setSyncIndicator(true, 'Upload'); const rem = [];
+      for (const item of offlineQueue) { try { const r = await callGateway(item, 'POST'); if (r.status !== 'success') rem.push(item); } catch (e) { rem.push(item); } }
+      offlineQueue = rem; localStorage.setItem(STORAGE_KEYS.QUEUE, JSON.stringify(offlineQueue)); updateOfflineQueueBadge(); setSyncIndicator(false);
+    }
+    async function backgroundSyncFeed(isManual = false) {
+      if (!currentUser || isSubmitting || !navigator.onLine) return;
+      setSyncIndicator(true, 'Sync');
+      try {
+        const res = await callGateway(null, 'GET', isManual ? 'action=getFeed&force=1' : 'action=getFeed');
+        if (res.status === 'success' && Array.isArray(res.scaffolds)) {
+          if (res.masterSettings) { masterSettings = { ...DEFAULT_SETTINGS, ...res.masterSettings }; localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(masterSettings)); populateFilterDropdowns(); }
+          const now = Date.now(), localMap = new Map(allScaffolds.map(s => [s.ScaffID, s]));
+          allScaffolds = res.scaffolds.map(r => (pendingLocalMutations[r.ScaffID] && (now - pendingLocalMutations[r.ScaffID]) < CONFIG.LOCK_WINDOW_MS && localMap.has(r.ScaffID)) ? localMap.get(r.ScaffID) : r);
+          saveFeedToCache(); renderFeed();
+          if (isManual) showToast('Tersinkronisasi dengan database.', 'success', 'Sync');
+        }
+      } catch (e) { if (isManual) showToast('Gagal sync, memakai cache lokal.', 'warning', 'Offline'); }
+      finally { setSyncIndicator(false); }
+    }
+    function manualRefreshFeed() { backgroundSyncFeed(true); }
+    function toggleAccessCodeVisibility() { const i = document.getElementById('accessCodeInput'); i.type = i.type === 'password' ? 'text' : 'password'; }
+    function getLoginGuard() { try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.LOGIN_GUARD) || '{"fails":0,"lockedUntil":0}'); } catch (e) { return { fails: 0, lockedUntil: 0 }; } }
+    function saveLoginGuard(g) { localStorage.setItem(STORAGE_KEYS.LOGIN_GUARD, JSON.stringify(g)); }
+    function enforceLoginLockoutUI() {
+      const g = getLoginGuard(), b = document.getElementById('lockoutBanner'), btn = document.getElementById('loginSubmitBtn'), inp = document.getElementById('accessCodeInput');
+      if (g.lockedUntil > Date.now()) { b.classList.remove('hidden'); btn.disabled = true; inp.disabled = true; document.getElementById('lockoutCountdownText').textContent = 'Terkunci hingga ' + new Date(g.lockedUntil).toLocaleTimeString(); return true; }
+      b.classList.add('hidden'); btn.disabled = false; inp.disabled = false; return false;
+    }
+    async function handleLoginSubmit(e) {
+      if (e) e.preventDefault();
+      if (enforceLoginLockoutUI()) return;
+      const btn = document.getElementById('loginSubmitBtn'), inp = document.getElementById('accessCodeInput'), errEl = document.getElementById('loginErrorMsg');
+      if (!btn || btn.disabled) return;
+      const code = (inp?.value || '').trim().toUpperCase();
+      errEl.classList.add('hidden'); inp?.classList.remove('field-error-ring', 'shake-subtle');
+      if (!code) {
+        errEl.textContent = 'Masukkan kode akses.'; errEl.classList.remove('hidden');
+        inp?.classList.add('field-error-ring', 'shake-subtle'); inp?.focus();
+        setTimeout(() => inp?.classList.remove('shake-subtle'), 360);
+        return;
+      }
+      const origHtml = '<i data-lucide="shield-check" class="w-4 h-4"></i><span>Secure Access</span>';
+      btn.disabled = true; if (inp) inp.disabled = true;
+      btn.classList.add('animate-pulse');
+      btn.innerHTML = '<svg class="w-4 h-4 animate-spin text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg><span>Memverifikasi Akses...</span>';
+      try {
+        const res = await callGateway({ action: 'login', accessCode: code, deviceId: getOrCreateDeviceFp(), honeypot: document.getElementById('botTrapField')?.value || '' }, 'POST');
+        if (res.status === 'success' && res.user) {
+          saveLoginGuard({ fails: 0, lockedUntil: 0 });
+          btn.classList.remove('animate-pulse');
+          btn.innerHTML = '<i data-lucide="check-circle-2" class="w-4 h-4"></i><span>Akses Diterima!</span>';
+          if (window.lucide) lucide.createIcons();
+          currentUser = res.user; localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(currentUser));
+          setTimeout(() => enterAppShell(), 220);
+          return;
+        }
+        if (res.lockedUntil && res.lockedUntil > Date.now()) { saveLoginGuard({ fails: res.fails || 3, lockedUntil: res.lockedUntil }); enforceLoginLockoutUI(); }
+        errEl.textContent = res.message || 'Kode akses tidak terdaftar.'; errEl.classList.remove('hidden');
+        inp?.classList.add('field-error-ring', 'shake-subtle');
+        setTimeout(() => inp?.classList.remove('shake-subtle'), 360);
+      } catch (err) {
+        errEl.textContent = err.message || 'Gagal menghubungi server.'; errEl.classList.remove('hidden');
+        inp?.classList.add('field-error-ring', 'shake-subtle');
+        setTimeout(() => inp?.classList.remove('shake-subtle'), 360);
+      } finally {
+        btn.classList.remove('animate-pulse');
+        if (!currentUser) {
+          btn.disabled = false; if (inp) inp.disabled = false;
+          btn.innerHTML = origHtml; if (window.lucide) lucide.createIcons();
+        } else {
+          setTimeout(() => { btn.disabled = false; if (inp) inp.disabled = false; btn.innerHTML = origHtml; if (window.lucide) lucide.createIcons(); }, 400);
+        }
+      }
+    }
+    function enterAppShell() {
+      document.getElementById('loginView').classList.add('hidden'); document.getElementById('mainAppView').classList.remove('hidden');
+      document.getElementById('headerUserName').textContent = currentUser.name; document.getElementById('headerUserRole').textContent = currentUser.role + ' - ' + currentUser.company;
+      allScaffolds = loadFeedFromCache(); loadOfflineQueue(); populateFilterDropdowns(); renderQuickChips(); renderFeed(); if (window.lucide) lucide.createIcons();
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(() => { if (!document.hidden && !isSubmitting) backgroundSyncFeed(false); }, CONFIG.POLL_INTERVAL_MS);
+      backgroundSyncFeed(false);
+    }
+    function handleLogout() { if (pollTimer) clearInterval(pollTimer); localStorage.removeItem(STORAGE_KEYS.USER); currentUser = null; document.getElementById('mainAppView').classList.add('hidden'); document.getElementById('loginView').classList.remove('hidden'); }
+    const SCOPE_DEFS = [
+      { id: 'MY_RESPONSIBILITY', label: 'My Responsibility', icon: 'user-check' },
+      { id: 'MY_SUBMISSION', label: 'My Submission', icon: 'file-check-2' },
+      { id: 'MY_COMPANY', label: 'My Company', icon: 'building-2' },
+      { id: 'ALL', label: 'All Scaffolds', icon: 'globe' },
+    ];
+    function matchesScope(item, scopeId) {
+      if (!currentUser || scopeId === 'ALL') return true;
+      const lc = computeScaffoldLifecycle(item), role = currentUser.role, me = (currentUser.name || '').toLowerCase();
+      if (scopeId === 'MY_SUBMISSION') return (item.RequestedBy || '').toLowerCase() === me || (item.LastInspector || '').toLowerCase() === me;
+      if (scopeId === 'MY_COMPANY') return (item.ErectionContractor || '').toLowerCase() === (currentUser.company || '').toLowerCase() || role === 'INSPECTOR' || role === 'AUTHORITY';
+      if (role === 'INSPECTOR') return lc.effectiveStatus === 'PENDING_RFI' || lc.effectiveStatus === 'YELLOW_TAG' || lc.isExpiringSoon || lc.isExpired;
+      if (role === 'SUPERVISOR') return lc.effectiveStatus === 'RED_TAG' || lc.effectiveStatus === 'PENDING_RFI' || lc.effectiveStatus === 'YELLOW_TAG' || lc.isExpiringSoon;
+      if (role === 'USER') return lc.effectiveStatus === 'GREEN_TAG' && !lc.jpSigned;
+      if (role === 'AUTHORITY') return (lc.effectiveStatus === 'GREEN_TAG' && !lc.aaSigned) || lc.effectiveStatus === 'RED_TAG';
+      return true;
+    }
+    function toggleScopeMenu(e) { if (e) e.stopPropagation(); const m = document.getElementById('scopeDropdownMenu'); m.innerHTML = SCOPE_DEFS.map(s => '<button type="button" onclick="selectScope(\'' + s.id + '\')" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50"><span class="text-sm font-bold">' + s.label + '</span><span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100">' + allScaffolds.filter(i => matchesScope(i, s.id)).length + '</span></button>').join(''); m.classList.toggle('hidden'); }
+    function selectScope(id) { activeScope = id; quickChipStatus = ''; document.getElementById('scopeDropdownMenu')?.classList.add('hidden'); renderQuickChips(); renderFeed(); }
+    function renderQuickChips() {
+      const chips = [{ val: '', label: 'ALL' }, { val: 'GREEN_TAG', label: 'GREEN TAG' }, { val: 'YELLOW_TAG', label: 'YELLOW TAG' }, { val: 'RED_TAG', label: 'RED TAG' }, { val: 'PENDING_RFI', label: 'PENDING RFI' }];
+      document.getElementById('quickChipsBar').innerHTML = chips.map(c => '<button type="button" onclick="quickChipStatus=\'' + c.val + '\';renderQuickChips();renderFeed();" class="px-3.5 py-1.5 rounded-full text-[11px] font-extrabold shrink-0 border ' + (quickChipStatus === c.val ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200') + '">' + c.label + '</button>').join('');
+    }
+    function populateFilterDropdowns() {
+      const fill = (id, arr, ph) => { const el = document.getElementById(id); if (el) el.innerHTML = (ph ? '<option value="">' + ph + '</option>' : '') + arr.map(v => '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>').join(''); };
+      fill('filterArea', masterSettings.Area_Zone, 'Semua Area'); fill('filterType', masterSettings.Scaff_Type, 'Semua Tipe'); fill('filterContractor', masterSettings.Erection_Contractor, 'Semua Kontraktor');
+      fill('rfiAreaZone', masterSettings.Area_Zone, ''); fill('rfiScaffType', masterSettings.Scaff_Type, ''); fill('rfiContractor', masterSettings.Erection_Contractor, '');
+    }
+    function openFilterDrawer() { document.getElementById('advancedFilterModal').classList.remove('hidden'); }
+    function closeFilterDrawer() { document.getElementById('advancedFilterModal').classList.add('hidden'); }
+    function applyFilters() { activeFilters = { status: document.getElementById('filterStatus').value, area: document.getElementById('filterArea').value, duty: document.getElementById('filterDuty').value, type: document.getElementById('filterType').value, contractor: document.getElementById('filterContractor').value, dateFrom: document.getElementById('filterDateFrom').value, dateTo: document.getElementById('filterDateTo').value }; closeFilterDrawer(); renderFeed(); }
+    function resetAllFilters() { activeFilters = { status: '', area: '', duty: '', type: '', contractor: '', dateFrom: '', dateTo: '' }; quickChipStatus = ''; closeFilterDrawer(); renderQuickChips(); renderFeed(); }
+    function clearQuickSearch() { document.getElementById('quickSearchInput').value = ''; renderFeed(); }
+    function renderFeed() {
+      const def = SCOPE_DEFS.find(s => s.id === activeScope) || SCOPE_DEFS[0];
+      document.getElementById('activeScopeLabel').textContent = def.label;
+      document.getElementById('activeScopeCount').textContent = String(allScaffolds.filter(i => matchesScope(i, activeScope)).length);
+      const q = (document.getElementById('quickSearchInput')?.value || '').trim().toLowerCase();
+      const list = allScaffolds.filter(item => {
+        if (!matchesScope(item, activeScope)) return false;
+        const lc = computeScaffoldLifecycle(item);
+        const st = quickChipStatus || activeFilters.status;
+        if (st && lc.effectiveStatus !== st) return false;
+        if (activeFilters.area && item.AreaZone !== activeFilters.area) return false;
+        if (activeFilters.duty && item.DutyRating !== activeFilters.duty) return false;
+        if (q && ![item.ScaffID, item.PtwReference, item.AreaZone, item.SpecificLocation, item.ErectionContractor].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const container = document.getElementById('feedContainer');
+      if (!list.length) {
+        container.innerHTML = '<div class="bg-white rounded-[24px] border border-slate-200 p-7 text-center mt-4"><h3 class="font-poppins text-sm font-bold text-slate-900">Belum Ada Data Perancah</h3><p class="text-xs text-slate-500 mt-1">Tekan tombol (+) di bawah untuk membuat tiket RFI baru.</p><button type="button" onclick="openRfiModal()" class="mt-4 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">+ Buat Tiket RFI</button></div>';
+        return;
+      }
+      container.innerHTML = list.map(item => {
+        const lc = computeScaffoldLifecycle(item);
+        const role = currentUser?.role || 'USER';
+        let actBtn = '';
+        if (role === 'INSPECTOR' && lc.effectiveStatus !== 'GREEN_TAG') actBtn = '<button type="button" onclick="openInspectionModal(\'' + item.ScaffID + '\')" class="flex-1 min-h-[36px] px-2.5 rounded-xl bg-emerald-600 text-white text-[11px] font-bold">Audit 6 Titik</button>';
+        else if ((role === 'USER' && lc.effectiveStatus === 'GREEN_TAG' && !lc.jpSigned) || (role === 'AUTHORITY' && lc.effectiveStatus === 'GREEN_TAG' && !lc.aaSigned)) actBtn = '<button type="button" onclick="openHandoverModal(\'' + item.ScaffID + '\')" class="flex-1 min-h-[36px] px-2.5 rounded-xl bg-emerald-600 text-white text-[11px] font-bold">Sign Handover</button>';
+        else if (role === 'SUPERVISOR' && lc.effectiveStatus === 'RED_TAG') actBtn = '<button type="button" onclick="openRfiModal(\'' + item.ScaffID + '\')" class="flex-1 min-h-[36px] px-2.5 rounded-xl bg-emerald-600 text-white text-[11px] font-bold">Re-Inspeksi</button>';
+        return '<article class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm"><div class="flex justify-between items-center"><span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100">' + lc.effectiveStatus + '</span><span class="font-mono text-xs font-extrabold">' + escapeHtml(item.ScaffID) + '</span></div><p class="text-sm font-bold mt-2">' + escapeHtml(item.SpecificLocation) + '</p><p class="text-[11px] text-slate-500">' + escapeHtml(item.AreaZone) + ' &bull; ' + escapeHtml(item.PtwReference || '-') + '</p><div class="mt-2 rounded-xl border border-dashed border-sky-200 bg-sky-50/40 px-3 py-2 text-[11px]">' + escapeHtml(item.LatestUpdateNote || '') + '</div><div class="mt-3 flex gap-2"><button type="button" onclick="openScafftagModal(\'' + item.ScaffID + '\')" class="flex-1 min-h-[36px] rounded-xl bg-slate-100 text-xs font-bold">Kartu Tag & QR</button>' + actBtn + '</div></article>';
+      }).join('');
+      if (window.lucide) lucide.createIcons();
+    }
+    function openScafftagModal(scaffId) {
+      const item = allScaffolds.find(s => s.ScaffID === scaffId); if (!item) return;
+      const lc = computeScaffoldLifecycle(item), duty = DUTY_META[item.DutyRating] || DUTY_META.MEDIUM_DUTY;
+      const qrVal = item.QrCodeUID || ('QR-' + item.ScaffID);
+      let qrSvg = '<div class="font-mono text-xs">' + escapeHtml(qrVal) + '</div>';
+      if (typeof qrcode !== 'undefined') { const q = qrcode(0, 'Q'); q.addData(qrVal); q.make(); qrSvg = q.createSvgTag(6, 4); }
+      const bg = lc.effectiveStatus === 'GREEN_TAG' ? 'bg-emerald-600' : lc.effectiveStatus === 'YELLOW_TAG' ? 'bg-amber-500' : lc.effectiveStatus === 'RED_TAG' ? 'bg-rose-600' : 'bg-sky-600';
+      const shell = document.getElementById('scafftagCardShell');
+      shell.className = 'w-full h-full flex flex-col overflow-y-auto p-5 text-white ' + bg;
+      shell.innerHTML = '<div class="flex justify-between items-center mb-4"><button type="button" onclick="closeModal(\'scafftagModal\')" class="px-3 py-1.5 rounded-full bg-white/20 text-xs font-bold">Tutup</button><span class="font-mono font-bold">' + escapeHtml(item.ScaffID) + '</span></div><div class="bg-white rounded-3xl p-4 text-slate-900 max-w-[260px] mx-auto">' + qrSvg + '<p class="text-center font-mono text-xs font-bold mt-2">' + escapeHtml(qrVal) + '</p></div><div class="mt-4 bg-black/20 rounded-2xl p-4 text-xs space-y-1"><p>Status: <strong>' + lc.effectiveStatus + '</strong> (' + lc.countdownLabel + ')</p><p>SWL: <strong>' + duty.swl + '</strong> (Maks ' + duty.maxPersons + ' Orang)</p><p>Lokasi: <strong>' + escapeHtml(item.SpecificLocation) + '</strong></p></div><button type="button" onclick="openHazardModal(\'' + item.ScaffID + '\')" class="mt-4 w-full min-h-[48px] rounded-2xl bg-slate-950 text-white font-bold text-xs">Laporkan Kondisi Bahaya (Force Red Tag)</button>';
+      document.getElementById('scafftagModal').classList.remove('hidden');
+    }
+    function openRfiModal(id = '') { document.getElementById('rfiExistingScaffId').value = id; document.getElementById('rfiModal').classList.remove('hidden'); if (window.lucide) lucide.createIcons(); }
+    async function handleRfiPhoto(e, slot) { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = ev => { rfiPhotos[slot] = ev.target.result; showToast('Foto ' + slot + ' siap.', 'success', 'Kamera'); }; r.readAsDataURL(f); }
+    async function submitRfiForm() {
+      const ptw = document.getElementById('rfiPtw').value.trim().toUpperCase(), loc = document.getElementById('rfiLocation').value.trim();
+      if (!ptw || !loc) { showToast('PTW dan Lokasi wajib diisi.', 'error', 'Validasi'); return; }
+      const scaffId = document.getElementById('rfiExistingScaffId').value || ('SCF-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000));
+      const payload = { action: 'submitRfi', rfiId: 'RFI-' + Date.now(), scaffId, rfiType: document.getElementById('rfiType').value, ptwReference: ptw, areaZone: document.getElementById('rfiAreaZone').value, specificLocation: loc, scaffType: document.getElementById('rfiScaffType').value, dutyRating: document.getElementById('rfiDutyRating').value, contractor: document.getElementById('rfiContractor').value, lengthM: Number(document.getElementById('rfiLength').value) || 6, widthM: Number(document.getElementById('rfiWidth').value) || 1.5, totalHeightM: Number(document.getElementById('rfiHeight').value) || 8, workingLifts: Number(document.getElementById('rfiLifts').value) || 3, requestedBy: currentUser.name, supervisorName: currentUser.name, frontPhotoBase64: rfiPhotos.front, basePhotoBase64: rfiPhotos.base, ladderPhotoBase64: rfiPhotos.ladder };
+      allScaffolds.unshift({ ScaffID: scaffId, QrCodeUID: 'QR-' + scaffId, AreaZone: payload.areaZone, SpecificLocation: loc, ScaffType: payload.scaffType, DutyRating: payload.dutyRating, LengthM: payload.lengthM, WidthM: payload.widthM, TotalHeightM: payload.totalHeightM, WorkingLifts: payload.workingLifts, PtwReference: ptw, CurrentTagStatus: 'PENDING_RFI', LatestUpdateNote: 'RFI diajukan oleh ' + currentUser.name, ErectionContractor: payload.contractor, CreatedAt: new Date().toISOString() });
+      pendingLocalMutations[scaffId] = Date.now(); saveFeedToCache(); closeModal('rfiModal'); renderFeed();
+      await callGateway(payload, 'POST'); showToast('RFI ' + scaffId + ' terkirim!', 'success', 'RFI');
+    }
+    function openInspectionModal(scaffId) { document.getElementById('auditScaffId').value = scaffId; document.getElementById('auditTargetSubtitle').textContent = scaffId; CHECKPOINTS.forEach(c => auditState[c.key] = 'PASS'); document.getElementById('auditChecklistContainer').innerHTML = CHECKPOINTS.map(c => '<div class="p-3 rounded-xl border border-slate-200"><p class="text-xs font-bold">' + c.title + '</p><select onchange="auditState[\'' + c.key + '\']=this.value;evaluateAuditVerdict()" class="mt-1 w-full rounded-lg border border-slate-300 p-1.5 text-xs"><option value="PASS">LULUS</option><option value="FAIL">GAGAL</option></select></div>').join(''); evaluateAuditVerdict(); document.getElementById('inspectionModal').classList.remove('hidden'); setTimeout(() => initSignaturePad('inspectorSigCanvas'), 80); }
+    function evaluateAuditVerdict() { const w = Number(document.getElementById('auditWindInput').value) || 0; const fail = CHECKPOINTS.some(c => auditState[c.key] === 'FAIL'); let tag = 'GREEN_TAG', verdict = 'PASSED_GREEN'; if (fail) { tag = 'RED_TAG'; verdict = 'REJECTED_RED'; } else if (w >= CONFIG.WIND_LIMIT_KMH) { tag = 'YELLOW_TAG'; verdict = 'WEATHER_HOLD_YELLOW'; } else if (document.getElementById('auditRestrictYellow').checked) { tag = 'YELLOW_TAG'; verdict = 'RESTRICTED_YELLOW'; } document.getElementById('auditVerdictBanner').textContent = tag + ' (' + verdict + ')'; return { tagStatus: tag, verdict, windKmh: w }; }
+    async function submitInspectionAudit() {
+      const pad = signaturePads['inspectorSigCanvas']; if (!pad || pad.isEmpty) { showToast('TTD Inspektur wajib diisi.', 'error', 'Validasi'); return; }
+      const scaffId = document.getElementById('auditScaffId').value; const { tagStatus, verdict, windKmh } = evaluateAuditVerdict();
+      const payload = { action: 'submitAudit', InspectID: 'AUD-' + Date.now(), ScaffID: scaffId, InspectorID: currentUser.name, InspectorLicenseNo: currentUser.licenseNo || 'CERT-3P', GpsCoordinates: document.getElementById('auditGpsInput').value, WindSpeedKmh: windKmh, BaseFoundationOk: auditState.BaseFoundationOk !== 'FAIL', StructuralPipesOk: auditState.StructuralPipesOk !== 'FAIL', BracingTiesOk: auditState.BracingTiesOk !== 'FAIL', DeckPlanksOk: auditState.DeckPlanksOk !== 'FAIL', GuardrailsOk: auditState.GuardrailsOk !== 'FAIL', AccessLadderOk: auditState.AccessLadderOk !== 'FAIL', tagStatus, DefectDetails: document.getElementById('auditNotes').value.trim() || verdict, inspectorSignatureBase64: pad.canvas.toDataURL('image/png') };
+      const idx = allScaffolds.findIndex(s => s.ScaffID === scaffId); if (idx >= 0) { allScaffolds[idx].CurrentTagStatus = tagStatus; allScaffolds[idx].TagIssuedAt = new Date().toISOString(); allScaffolds[idx].TagExpiresAt = tagStatus === 'GREEN_TAG' ? new Date(Date.now() + CONFIG.SEVEN_DAYS_MS).toISOString() : ''; allScaffolds[idx].LatestUpdateNote = verdict; }
+      pendingLocalMutations[scaffId] = Date.now(); saveFeedToCache(); closeModal('inspectionModal'); renderFeed();
+      await callGateway(payload, 'POST'); showToast('Tag diterbitkan: ' + tagStatus, 'success', 'Audit');
+    }
+    function openHandoverModal(scaffId) { document.getElementById('handoverScaffId').value = scaffId; document.getElementById('handoverModal').classList.remove('hidden'); setTimeout(() => initSignaturePad('handoverSigCanvas'), 80); }
+    async function submitHandoverSignature() {
+      const pad = signaturePads['handoverSigCanvas']; if (!pad || pad.isEmpty) { showToast('TTD wajib diisi.', 'error', 'Handover'); return; }
+      const scaffId = document.getElementById('handoverScaffId').value;
+      await callGateway({ action: 'submitHandover', scaffId, signerRole: currentUser.role, signerName: currentUser.name, signatureBase64: pad.canvas.toDataURL('image/png') }, 'POST');
+      closeModal('handoverModal'); closeModal('scafftagModal'); backgroundSyncFeed(true);
+    }
+    function openHazardModal(scaffId) { document.getElementById('hazardScaffId').value = scaffId; document.getElementById('hazardTargetId').textContent = scaffId; document.getElementById('hazardModal').classList.remove('hidden'); }
+    async function submitHazardReport() {
+      const scaffId = document.getElementById('hazardScaffId').value, reason = document.getElementById('hazardReasonInput').value.trim();
+      if (!reason) return;
+      const idx = allScaffolds.findIndex(s => s.ScaffID === scaffId); if (idx >= 0) { allScaffolds[idx].CurrentTagStatus = 'RED_TAG'; allScaffolds[idx].LatestUpdateNote = 'DARURAT: ' + reason; }
+      pendingLocalMutations[scaffId] = Date.now(); saveFeedToCache(); closeModal('hazardModal'); closeModal('scafftagModal'); renderFeed();
+      await callGateway({ action: 'reportHazard', scaffId, reportedBy: currentUser.name, reason }, 'POST');
+    }
+    async function openQrScannerModal() { document.getElementById('qrScannerModal').classList.remove('hidden'); }
+    function closeQrScannerModal() { document.getElementById('qrScannerModal').classList.add('hidden'); }
+    function lookupQrCode() { const v = (document.getElementById('manualQrInput').value || '').trim().toUpperCase(); closeQrScannerModal(); const m = allScaffolds.find(s => String(s.ScaffID).toUpperCase() === v || String(s.QrCodeUID).toUpperCase() === v); if (m) openScafftagModal(m.ScaffID); else showToast('Tag tidak ditemukan.', 'error', 'QR'); }
+    function initSignaturePad(id) { const c = document.getElementById(id); if (!c) return; c.width = 320; c.height = 130; const ctx = c.getContext('2d'); ctx.lineWidth = 2.4; const st = { canvas: c, ctx, drawing: false, isEmpty: true }; signaturePads[id] = st; c.onpointerdown = e => { st.drawing = true; ctx.beginPath(); ctx.moveTo(e.offsetX, e.offsetY); }; c.onpointermove = e => { if (!st.drawing) return; ctx.lineTo(e.offsetX, e.offsetY); ctx.stroke(); st.isEmpty = false; }; c.onpointerup = () => { st.drawing = false; }; }
+    function clearSignaturePad(id) { const p = signaturePads[id]; if (p) { p.ctx.clearRect(0, 0, p.canvas.width, p.canvas.height); p.isEmpty = true; } }
+    function closeModal(id) { document.getElementById(id)?.classList.add('hidden'); }
+    window.onload = function () { getOrCreateDeviceFp(); initPwaSupport(); try { const u = JSON.parse(localStorage.getItem(STORAGE_KEYS.USER) || 'null'); if (u && u.name) { currentUser = u; enterAppShell(); return; } } catch (e) {} enforceLoginLockoutUI(); if (window.lucide) lucide.createIcons(); };
+  </script>
+</body>
+</html>

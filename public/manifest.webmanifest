@@ -1,0 +1,42 @@
+{
+  "name": "SmartScaff Pro — Industrial Scaffolding Lifecycle",
+  "short_name": "SmartScaff",
+  "description": "Sistem Manajemen Siklus Hidup Perancah Digital Berstandar BS EN 12811, OSHA 1926 Subpart L & ISO 45001.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#059669",
+  "categories": ["business", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Pindai QR Scafftag",
+      "short_name": "Scan QR",
+      "description": "Pindai kode QR pada tiang perancah",
+      "url": "/?shortcut=scan",
+      "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Buat Tiket RFI Baru",
+      "short_name": "Buat RFI",
+      "description": "Ajukan inspeksi struktur perancah",
+      "url": "/?shortcut=rfi",
+      "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    }
+  ]
+}
