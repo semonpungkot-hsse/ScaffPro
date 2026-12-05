@@ -132,7 +132,7 @@ function runHourlyExpiryCheck() {
 
 function doGet(e) {
   const action = e && e.parameter ? String(e.parameter.action || '') : '';
-  if (action === 'getFeed') return handleGetFeed_(e.parameter.force === '1' || e.parameter.force === 'true');
+  if (action === 'getFeed') return handleGetFeed_(e.parameter.force === '1' || e.parameter.force === 'true', String(e.parameter.etag || ''));
   return jsonResponse_({ status: 'success', service: 'SmartScaff Pro API (V8)', timestamp: new Date().toISOString() });
 }
 
@@ -141,7 +141,7 @@ function doPost(e) {
   try { payload = JSON.parse(e.postData.contents); } catch (err) { return jsonResponse_({ status: 'error', message: 'Invalid JSON' }); }
   const action = String(payload.action || '');
   if (action === 'login') return handleLogin_(payload);
-  if (action === 'getFeed') return handleGetFeed_(Boolean(payload.force));
+  if (action === 'getFeed') return handleGetFeed_(Boolean(payload.force), String(payload.etag || ''));
 
   const uploadedUrls = preUploadMediaIfNeeded_(action, payload);
   const lock = LockService.getScriptLock();
@@ -206,9 +206,13 @@ function handleLogin_(payload) {
   return jsonResponse_({ status: 'error', message: 'Kode akses tidak terdaftar (gagal ke-' + guard.fails + ').', fails: guard.fails, lockedUntil: guard.lockedUntil });
 }
 
-function handleGetFeed_(forceRefresh) {
+function handleGetFeed_(forceRefresh, clientEtag) {
   const cache = CacheService.getScriptCache();
   if (!forceRefresh) {
+    const cachedEtag = cache.get('FEED_ETAG');
+    if (clientEtag && cachedEtag && clientEtag === cachedEtag) {
+      return jsonResponse_({ status: 'not_modified', etag: cachedEtag });
+    }
     const count = Number(cache.get('FEED_CHUNK_COUNT') || 0);
     if (count > 0) {
       const keys = [];
@@ -224,6 +228,7 @@ function handleGetFeed_(forceRefresh) {
   }
   const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
   const masterRows = readSheetObjects_(ss.getSheetByName(SHEETS.MASTER));
+  const rfiRows = readSheetObjects_(ss.getSheetByName(SHEETS.RFI));
   const auditRows = readSheetObjects_(ss.getSheetByName(SHEETS.AUDIT));
   const handoverRows = readSheetObjects_(ss.getSheetByName(SHEETS.HANDOVER));
   const settingsRows = readSheetObjects_(ss.getSheetByName(SHEETS.SETTINGS));
@@ -233,6 +238,12 @@ function handleGetFeed_(forceRefresh) {
     Erection_Contractor: uniqueNonEmpty_(settingsRows.map(function (r) { return r.Erection_Contractor; })),
     Scaff_Type: uniqueNonEmpty_(settingsRows.map(function (r) { return r.Scaff_Type; })),
   };
+  const rfisByScaff = {};
+  for (let i = rfiRows.length - 1; i >= 0; i--) {
+    const r = rfiRows[i];
+    if (!rfisByScaff[r.ScaffID]) rfisByScaff[r.ScaffID] = [];
+    rfisByScaff[r.ScaffID].push(r);
+  }
   const auditsByScaff = {};
   for (let i = auditRows.length - 1; i >= 0; i--) {
     const a = auditRows[i];
@@ -245,14 +256,16 @@ function handleGetFeed_(forceRefresh) {
   const scaffolds = [];
   for (let i = masterRows.length - 1; i >= 0; i--) {
     const sc = masterRows[i];
+    sc.Rfis = rfisByScaff[sc.ScaffID] || [];
     sc.Audits = auditsByScaff[sc.ScaffID] || [];
     sc.Handover = handoverByScaff[sc.ScaffID] || null;
     scaffolds.push(sc);
   }
-  const serialized = JSON.stringify({ status: 'success', etag: String(Date.now()), masterSettings: masterSettings, scaffolds: scaffolds });
+  const etagVal = String(Date.now());
+  const serialized = JSON.stringify({ status: 'success', etag: etagVal, masterSettings: masterSettings, scaffolds: scaffolds });
   try {
     const totalChunks = Math.ceil(serialized.length / FEED_CACHE_CHUNK_SIZE);
-    const batch = { FEED_CHUNK_COUNT: String(totalChunks) };
+    const batch = { FEED_CHUNK_COUNT: String(totalChunks), FEED_ETAG: etagVal };
     for (let i = 0; i < totalChunks; i++) batch['FEED_CHUNK_' + i] = serialized.slice(i * FEED_CACHE_CHUNK_SIZE, (i + 1) * FEED_CACHE_CHUNK_SIZE);
     cache.putAll(batch, FEED_CACHE_TTL_SEC);
   } catch (e) {}
@@ -263,7 +276,7 @@ function invalidateFeedCache_() {
   try {
     const cache = CacheService.getScriptCache();
     const count = Number(cache.get('FEED_CHUNK_COUNT') || 0);
-    const keys = ['FEED_CHUNK_COUNT'];
+    const keys = ['FEED_CHUNK_COUNT', 'FEED_ETAG'];
     for (let i = 0; i < count; i++) keys.push('FEED_CHUNK_' + i);
     cache.removeAll(keys);
   } catch (e) {}
@@ -296,8 +309,10 @@ function handleSubmitRfi_(ss, p, urls) {
   });
   const masterSheet = ss.getSheetByName(SHEETS.MASTER);
   const rowIdx = findRowByCol_(masterSheet, 'ScaffID', scaffId);
+  const existingQr = rowIdx > 0 ? String(readSheetObjects_(masterSheet)[rowIdx - 2]?.QrCodeUID || '').trim() : '';
+  const shortQr = (existingQr && /^SC-[A-Z0-9]{5}$/.test(existingQr)) ? existingQr : generateShortQrUid_(masterSheet);
   const obj = {
-    ScaffID: scaffId, QrCodeUID: 'QR-' + scaffId, AreaZone: sanitizeSheetText_(p.areaZone),
+    ScaffID: scaffId, QrCodeUID: shortQr, AreaZone: sanitizeSheetText_(p.areaZone),
     SpecificLocation: sanitizeSheetText_(p.specificLocation), ScaffType: sanitizeSheetText_(p.scaffType),
     DutyRating: sanitizeSheetText_(p.dutyRating), LengthM: Number(p.lengthM) || 0, WidthM: Number(p.widthM) || 0,
     TotalHeightM: Number(p.totalHeightM) || 0, WorkingLifts: Number(p.workingLifts) || 1,
@@ -308,7 +323,7 @@ function handleSubmitRfi_(ss, p, urls) {
   if (urls.frontUrl) obj.FrontPhotoUrl = urls.frontUrl;
   if (rowIdx > 0) updateObjectRowBatch_(masterSheet, rowIdx, obj);
   else { obj.CreatedAt = nowIso; obj.LastInspector = '-'; appendObjectRow_(masterSheet, obj); }
-  return jsonResponse_({ status: 'success', scaffId: scaffId, rfiId: rfiId, frontPhotoUrl: urls.frontUrl || '' });
+  return jsonResponse_({ status: 'success', scaffId: scaffId, rfiId: rfiId, frontPhotoUrl: urls.frontUrl || '', basePhotoUrl: urls.baseUrl || '', ladderPhotoUrl: urls.ladderUrl || '' });
 }
 
 function handleSubmitAudit_(ss, p, urls) {
@@ -334,8 +349,10 @@ function handleSubmitAudit_(ss, p, urls) {
   const masterSheet = ss.getSheetByName(SHEETS.MASTER);
   const rowIdx = findRowByCol_(masterSheet, 'ScaffID', scaffId);
   if (rowIdx > 0) {
+    const curQr = String(readSheetObjects_(masterSheet)[rowIdx - 2]?.QrCodeUID || '').trim();
+    const finalQr = sanitizeSheetText_(p.qrCodeUid || (curQr && /^SC-[A-Z0-9]{5}$/.test(curQr) ? curQr : generateShortQrUid_(masterSheet)));
     updateObjectRowBatch_(masterSheet, rowIdx, {
-      QrCodeUID: sanitizeSheetText_(p.qrCodeUid || ('QR-' + scaffId)), CurrentTagStatus: tag,
+      QrCodeUID: finalQr, CurrentTagStatus: tag,
       TagIssuedAt: nowIso, TagExpiresAt: expIso, LastInspector: sanitizeSheetText_(p.InspectorID),
       LatestUpdateNote: sanitizeSheetText_(verdict + ': ' + (p.DefectDetails || '')),
     });
@@ -426,16 +443,46 @@ function updateObjectRowBatch_(sheet, rowIdx, obj) {
   range.setValues([vals]);
 }
 function uploadBase64ToDrive_(dataUrl, fileName) {
-  if (!DRIVE_FOLDER_ID || DRIVE_FOLDER_ID === 'YOUR_DRIVE_FOLDER_ID') return '';
   try {
-    const parts = String(dataUrl).split(',');
-    if (parts.length < 2) return '';
+    const parts = String(dataUrl || '').split(',');
+    if (parts.length < 2 || !parts[1]) return '';
     const mimeMatch = parts[0].match(/data:([^;]+);/);
     const blob = Utilities.newBlob(Utilities.base64Decode(parts[1]), mimeMatch ? mimeMatch[1] : 'image/jpeg', fileName);
-    const file = DriveApp.getFolderById(DRIVE_FOLDER_ID).createFile(blob);
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    let file;
+    if (DRIVE_FOLDER_ID && DRIVE_FOLDER_ID !== 'YOUR_DRIVE_FOLDER_ID') {
+      try {
+        file = DriveApp.getFolderById(DRIVE_FOLDER_ID).createFile(blob);
+      } catch (folderErr) {
+        console.error('Folder Drive error, fallback ke root Drive:', folderErr);
+        file = DriveApp.createFile(blob);
+      }
+    } else {
+      file = DriveApp.createFile(blob);
+    }
+    try {
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (shareErr) {
+      console.error('Drive setSharing warning:', shareErr);
+    }
     return 'https://lh3.googleusercontent.com/d/' + file.getId();
-  } catch (e) { return ''; }
+  } catch (e) {
+    console.error('uploadBase64ToDrive_ error:', e);
+    return '';
+  }
+}
+function generateShortQrUid_(masterSheet) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const used = {};
+  if (masterSheet && masterSheet.getLastRow() >= 2) {
+    const rows = readSheetObjects_(masterSheet);
+    rows.forEach(function (r) { if (r.QrCodeUID) used[String(r.QrCodeUID).trim().toUpperCase()] = true; });
+  }
+  for (let attempt = 0; attempt < 20; attempt++) {
+    let code = 'SC-';
+    for (let i = 0; i < 5; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
+    if (!used[code]) return code;
+  }
+  return 'SC-' + String(Date.now()).slice(-5);
 }
 function sanitizeSheetText_(val) {
   const s = String(val === undefined || val === null ? '' : val).trim();

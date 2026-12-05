@@ -47,10 +47,11 @@ smartscaff-pro-cloudflare-pwa/
    - **Chunked `CacheService` (`<= 90.000` karakter/key):** `handleGetFeed_()` memecah payload besar (`FEED_CACHE_CHUNK_SIZE = 90000`, `FEED_CACHE_TTL_SEC = 600`) + `FEED_VERSION_CACHE` agar `GET /api/gateway?action=getFeed` selesai cepat tanpa memboroskan kuota `PropertiesService` (50.000/hari).
    - **Upload Drive di Luar `LockService`:** `preUploadMediaIfNeeded_()` dan `uploadBase64ToDrive_()` wajib dijalankan **sebelum** `LockService.getScriptLock()`, dan `handleLogin_()` tidak boleh ditahan oleh `ScriptLock`.
    - **Invalidasi Cache:** Setiap mutasi (`submitRfi`, `submitAudit`, `submitHandover`, `reportHazard`) wajib memanggil `invalidateFeedCache_()` setelah `SpreadsheetApp.flush()`.
-3. **Standar UI/UX Mobile-First, Offline Outbox & PWA (`public/index.html` & `public/sw.js`):**
-   - **Z-Index & Safe-Area:** `.bottom-nav-bar` wajib di `z-index: 40` (di bawah modal `z-50`–`z-[95]`), footer aksi memakai `.safe-bottom-pad` (`env(safe-area-inset-bottom)`), dan `apple-mobile-web-app-status-bar-style` wajib `"default"`.
+3. **Standar UI/UX Mobile-First, Bilingual, Navigasi & PWA (`public/index.html` & `public/sw.js`):**
+   - **Z-Index & Safe-Area:** `.bottom-nav-bar` (`z-40`, auto-hide saat keyboard fokus), `rfiModal`/`inspectionModal`/`advancedFilterModal` (`z-50`), `qrScannerModal`/`historyModal` (`z-[65]`), `scafftagModal` (`z-[75]`), `hazardModal`/`handoverModal` (`z-[80]`), `iosInstallModal` (`z-[85]`), `lightboxModal` (`z-[90]`), `#toastContainer` (`z-[95]`). Footer aksi memakai `.safe-bottom-pad`, dan `apple-mobile-web-app-status-bar-style` wajib `"default"`.
+   - **Login Clean & Bilingual (`ID` Default / `EN`):** Tombol Install App (kiri atas), WhatsApp Support (kanan atas, **hanya** di Login), pemilih bahasa bendera SVG (`scaff_lang`), copyright `&copy; 2025 HSSE.Tech`, serta kamus `I18N` penuh.
+   - **Smart Android Back & 1-Handed UX:** `MODAL_STACK_IDS` + `popstate` + `scopeScrollTop`, tombol **Kembali / Back** di footer modal, drag handle bottom sheet, Detail 2-Tab (`Overview` & `Timeline` lengkap + 3 foto), Lightbox pinch-to-zoom, short unique QR `SC-XXXXX`, label bebas underscore (`formatCodeLabel`), serta paginasi `FEED_PAGE_SIZE = 25` + `ETag` sync.
    - **Offline-First & Optimistic UI:** Pertahankan `saveFeedToCache()`, `loadFeedFromCache()`, `enqueueOfflineAction()`, dan `pendingLocalMutations`. Setiap perubahan aset shell wajib menaikkan `APP_SHELL_CACHE` di `public/sw.js`.
-   - **Halaman Login Tanpa Akun Dummy:** Akun personel resmi diambil langsung dari tab `user` di Google Sheets, dilengkapi `getLoginGuard()` & **WhatsApp Support** (`+6281366303014`).
 4. **Kesiapan Edge AI (`src/index.js`):**
    - Fitur AI (seperti `action: 'aiAssist'` untuk analisis RFI/inspeksi/rekomendasi keselamatan perancah) dieksekusi di **Cloudflare Worker (`src/index.js`)** menggunakan `env.GROQ_API_KEY` dengan output JSON terstruktur—**tanpa** memakan kuota `UrlFetchApp` atau slot konkurensi Google Apps Script.
 
@@ -78,7 +79,7 @@ smartscaff-pro-cloudflare-pwa/
 
 | Method | Endpoint / Action | Deskripsi & Payload | Caching & Failover |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/gateway?action=getFeed` | Mengambil `masterSettings` & daftar lengkap `scaffolds` beserta riwayat audit & handover. | Load-balanced ke `GAS_NODES` + Edge Cache Cloudflare (`caches.default`). |
+| `GET` | `/api/gateway?action=getFeed` | Mengambil `masterSettings` & daftar `scaffolds` (beserta `Rfis`, `Audits`, `Handover`). Mendukung `&etag=...` (`not_modified` fast-path). | Load-balanced ke `GAS_NODES` + Edge Cache Cloudflare (`caches.default`) + GAS `FEED_ETAG`. |
 | `POST` | `/api/gateway` (`action: "login"`) | Autentikasi `accessCode` terhadap sheet `user` + proteksi *Brute-Force Lockout*. | Diteruskan langsung ke `GAS_PRIMARY_URL` tanpa `ScriptLock`. |
 | `POST` | `/api/gateway` (`action: "submitRfi"`) | Menyimpan pengajuan RFI baru / re-inspeksi + unggah foto ke Google Drive. | Upload Drive di luar `ScriptLock`, invalidasi cache otomatis. |
 | `POST` | `/api/gateway` (`action: "submitAudit"`) | Menyimpan hasil audit 6 titik + validasi server angin $\ge 38\text{ km/jam}$ + timer 7 hari. | Enforced server-side safety rules + tanda tangan ke Drive. |

@@ -1,4 +1,4 @@
-const APP_SHELL_CACHE = "smartscaff-shell-v4";
+const APP_SHELL_CACHE = "smartscaff-shell-v13";
 const APP_SHELL_ASSETS = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {

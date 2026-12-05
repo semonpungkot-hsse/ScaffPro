@@ -31,17 +31,34 @@ Dokumen ini adalah **pedoman wajib bagi AI Assistant** saat membaca, memodifikas
    - **Login Bebas Lock:** `handleLogin_()` wajib dieksekusi **tanpa** `ScriptLock`.
    - **Kompresi Media Client-Side:** Tetap kompres foto di sisi klien sebelum dikirim sebagai Base64 agar `doPost` selesai cepat (< 4 detik) dan tidak memicu limit 30 eksekusi paralel.
 
-4. **Aturan Bisnis Scaffolding, RBAC & Safety (`gas/Code.gs` & `public/index.html`):**
+4. **Aturan Bisnis Scaffolding, RBAC, Short QR & Label Bersih (`gas/Code.gs` & `public/index.html`):**
    - **4 Peran Resmi (`role` di tab `user`):** `SUPERVISOR`, `INSPECTOR`, `USER`, `AUTHORITY`. Jangan tambahkan kartu login *dummy* di layar Login.
    - **Aturan Keselamatan Server-Side (Tidak Boleh Diloncati):**
      - `WIND_LIMIT_KMH = 38.0`: Jika kecepatan angin $\ge 38\text{ km/jam}$, server wajib memaksa `AuditVerdict` menjadi `YELLOW_TAG` (atau `RED_TAG` jika ada cacat kritis).
      - `SEVEN_DAYS_MS`: Masa berlaku `GREEN_TAG` otomatis $7 \times 24\text{ jam}$, dipantau juga oleh `runHourlyExpiryCheck()` via trigger per jam.
      - **Force Red Tag (`reportHazard`):** `USER` dan `AUTHORITY` berhak mengunci perancah seketika menjadi `RED_TAG`.
-   - **Defensive Default Fallbacks:** Setiap pemetaan warna, badge, status tag (`GREEN_TAG`, `YELLOW_TAG`, `RED_TAG`, `EXPIRED`, `PENDING_RFI`), atau dropdown dinamis dari `Master_Settings` (`Area_Zone`, `Erection_Contractor`, `Scaff_Type`, `Duty_Rating`) wajib memiliki fallback default agar perubahan data di Google Sheets tidak pernah menyebabkan crash UI.
+   - **Short Unique QR / NFC UID (`SC-XXXXX`):** `QrCodeUID` wajib berformat pendek 8 karakter (`SC-` + 5 karakter dari `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` tanpa `0/O/1/I/L`), di-generate otomatis & dicek keunikannya di `generateShortQrUid()` (frontend) dan `generateShortQrUid_()` (`gas/Code.gs`), serta dikirim pada `submitRfi` dan `submitAudit` (`qrCodeUid`).
+   - **Zero-Underscore UI Labels:** Seluruh status/verdict/kode (`GREEN_TAG`, `PASSED_GREEN`, `MEDIUM_DUTY`, dll.) yang tampil di UI wajib melewati `formatCodeLabel()` atau `formatNoteText()` agar bebas underscore (`_`).
+   - **Defensive Default Fallbacks:** Setiap pemetaan warna, badge, status tag, atau dropdown dinamis dari `Master_Settings` wajib memiliki fallback default agar perubahan data di Google Sheets tidak pernah menyebabkan crash UI.
 
-5. **UI/UX Mobile-First, PWA Safe-Area & DOM Guard (`public/index.html`):**
-   - **Z-Index & Safe-Area:** `.bottom-nav-bar` wajib tetap di `z-index: 40` (selalu di bawah modal `z-50`–`z-[95]`), footer/tombol aksi bawah wajib mempertahankan `.safe-bottom-pad` (`env(safe-area-inset-bottom)`), dan `<meta name="apple-mobile-web-app-status-bar-style" content="default" />` wajib bernilai `"default"`.
-   - **DOM Guard (`MutationObserver` di `<head>`):** Jangan merusak `MutationObserver` pelindung DOM; jika menambah elemen root baru di luar `.app-container`, pastikan terdaftar/aman dari pembersihan observer.
+5. **UI/UX Mobile-First, Navigasi Android Back, Bilingual & PWA (`public/index.html`):**
+   - **Login Clean & Bilingual (`ID` Default / `EN`):**
+     - Tombol **Install App** di pojok kiri atas dan tombol ikon **WhatsApp Support** di pojok kanan atas (**hanya** di halaman Login, tidak di header dalam aplikasi), pemilih bahasa berbendera SVG (`scaff_lang` di `localStorage`, default `'id'`), serta copyright `&copy; 2025 HSSE.Tech`.
+     - Seluruh teks UI (Login, Header, Scope, Feed, Detail, Timeline, Modal, Checkpoints, Toast) wajib memakai kamus `I18N` (`t(key)`, `applyTranslations()`).
+     - `#loginForm` wajib memakai `action="javascript:void(0)"` dan `#botTrapField` tanpa atribut `name` agar tidak pernah memicu reload `/?website=`.
+   - **Hierarki Z-Index & Safe-Area (Jangan Diubah Sembarangan):**
+     - `.bottom-nav-bar` (`z-40`, auto-hide saat `#quickSearchInput` fokus), `rfiModal`/`inspectionModal`/`advancedFilterModal` (`z-50`), `qrScannerModal`/`historyModal` (`z-[65]`), `scafftagModal` (`z-[75]` — **wajib** di atas `historyModal` agar tombol `Tag Card & QR` dari Detail tidak tertumpuk di belakang), `hazardModal`/`handoverModal` (`z-[80]`), `iosInstallModal` (`z-[85]`), `lightboxModal` (`z-[90]`), `#toastContainer` (`z-[95]`).
+     - Footer aksi wajib memakai `.safe-bottom-pad` (`env(safe-area-inset-bottom)`), dan `<meta name="apple-mobile-web-app-status-bar-style" content="default" />` wajib bernilai `"default"`.
+   - **Smart Android Back (`popstate`), Scroll Restoration & 1-Handed UX:**
+     - Pertahankan `MODAL_STACK_IDS`, `openModalEl()`, `closeModal()`, `scopeHistory`, dan `scopeScrollTop` agar tombol Back Android menutup modal teratas / dropdown / kembali ke tab sebelumnya tanpa keluar dari PWA, serta memulihkan posisi scroll per tab.
+     - Pertahankan tombol **Kembali / Back** di footer bawah tiap modal, drag handle pada bottom sheet, dan indikator tab aktif di Bottom Nav (`updateBottomNavActive()`).
+   - **Foto RFI, Detail 2-Tab & Lightbox Pinch-Zoom:**
+     - `handleRfiPhoto()` wajib mengompresi foto via Canvas (`max 1200px`, JPEG `0.78`), menampilkan thumbnail preview, dan memunculkan tombol `X` (`removeRfiPhoto()`).
+     - `uploadBase64ToDrive_()` di `gas/Code.gs` memisahkan `try/catch` untuk `setSharing()` dan fallback ke root Drive bila folder gagal diakses, serta `handleGetFeed_()` menyertakan array `Rfis` untuk galeri 3 foto & timeline lengkap di `openDetailModal()`.
+     - Semua `<img>` URL Google Drive wajib memakai `referrerpolicy="no-referrer"` dan membuka `#lightboxModal` (pinch-to-zoom, pan, double-tap, tombol `-/Reset/+`, dan tombol `X`).
+   - **Skalabilitas Ribuan Data (`FEED_PAGE_SIZE = 25` & `ETag`):**
+     - `renderFeed()` wajib merender bertahap (`visibleFeedLimit`, `FEED_PAGE_SIZE = 25`) + `IntersectionObserver` infinite scroll, dan `backgroundSyncFeed()` mengirim `etag` (`lastFeedEtag`) agar `gas/Code.gs` membalas `{"status":"not_modified"}` dari `CacheService` saat data belum berubah.
+   - **DOM Guard (`MutationObserver` di `<head>`):** Wajib mengecualikan `node.tagName !== 'SCRIPT' && node.tagName !== 'STYLE'` agar tag `<script>` utama aplikasi tidak ikut terhapus saat parsing HTML.
    - **Single-File Frontend:** `public/index.html` dirancang tanpa *build step* (Tailwind CDN + Vanilla JS). Jangan menambahkan `import`/`export` ES module yang membutuhkan bundler.
 
 ---
